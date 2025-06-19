@@ -924,6 +924,14 @@ static int smb2_init_irq(struct smb2_chip *chip, int *irq, const char *name,
 	return 0;
 }
 
+static void smb_disable_wakeup(void *data)
+{
+	struct device *dev = data;
+
+	dev_pm_clear_wake_irq(dev);
+	device_init_wakeup(dev, false);
+}
+
 static int smb2_probe(struct platform_device *pdev)
 {
 	struct power_supply_config supply_config = {};
@@ -1016,9 +1024,19 @@ static int smb2_probe(struct platform_device *pdev)
 	if (rc < 0)
 		return rc;
 
-	rc = dev_pm_set_wake_irq(chip->dev, chip->cable_irq);
+	rc = device_init_wakeup(chip->dev, true);
 	if (rc < 0)
+		return dev_err_probe(chip->dev, rc, "Couldn't init wakeup\n");
+
+	rc = dev_pm_set_wake_irq(chip->dev, chip->cable_irq);
+	if (rc < 0) {
+		device_init_wakeup(chip->dev, false);
 		return dev_err_probe(chip->dev, rc, "Couldn't set wake irq\n");
+	}
+
+	rc = devm_add_action_or_reset(chip->dev, smb_disable_wakeup, chip->dev);
+	if (rc < 0)
+		return rc;
 
 	platform_set_drvdata(pdev, chip);
 
