@@ -135,7 +135,7 @@ extern const uint16_t gesture_key_array[];
 #define POINT_DATA_CHECKSUM_LEN 65
 #define NVT_PM_WAIT_BUS_RESUME_COMPLETE 1
 #define FW_STATUS_REPORT 0
-#define NVT_CHARGER_NOTIFIER_CALLBACK 1
+#define NVT_CHARGER_NOTIFIER_CALLBACK 0
 
 //---Customerized command.---
 #define	CMD_ENTER_COMMON_USB_PLUGOUT 	0x51
