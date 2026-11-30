@@ -976,6 +976,18 @@ CONFIG_BT_HCIUART_H4=y
 CONFIG_BT_QCA=y
 
 # ------------------------------------------------------------------------------
+# Battery
+# ------------------------------------------------------------------------------
+
+CONFIG_FUEL_GAUGE_MM8013=y
+
+# needed to prevent `upower` daemon from crashing
+# ```
+# upower.service: Failed to set up user namespacing: Invalid argument
+# ````
+CONFIG_USER_NS=y 
+
+# ------------------------------------------------------------------------------
 # Other
 # ------------------------------------------------------------------------------
 
