@@ -1370,15 +1370,15 @@
 	status = "okay";
 
 	// Original: `vdd-supply = <&pm8150_l5>`
-	// exact 880000
+	// exactly 880000
 	vdda-pll-supply = <&vreg_l5a_0p88>;
 
 	// Original: `vdda18-supply = <&pm8150_l12>`
-	// exact 1800000
+	// exactly 1800000
 	vdda18-supply = <&vreg_l12a_1p8>;
 
 	// Original: `vdda33-supply = <&pm8150_l2>`
-	// exact 3072000
+	// exactly 3072000
 	vdda33-supply = <&vreg_l2a_3p1>;
 };
 
@@ -1386,13 +1386,13 @@
 	status = "okay";
 
 	// Original: `core-supply = <&pm8150_l9>`
-	// exact 1200000
+	// exactly 1200000
 	vdda-phy-supply = <&vreg_l9a_1p2>;
 
 	// Original: `vdd-supply = <&pm8150_l18>`
 	// range 800000 to 920000
 	//
-	// Original request `qcom,vdd-voltage-level = <0 912000 912000>`
+	// Original request: `qcom,vdd-voltage-level = <0 912000 912000>`
 	vdda-pll-supply = <&vreg_l18a_0p92>;
 };
 
