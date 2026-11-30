@@ -1009,6 +1009,15 @@ CONFIG_POWER_RESET_QCOM_PON=y # qcom,pm8916-pon
 # ------------------------------------------------------------------------------
 
 CONFIG_QCOM_GPI_DMA=y # DMA capabilities for a variety of peripheral buses such as I2C, UART, and SPI
+CONFIG_QCOM_SMP2P=y # Qualcomm Shared Memory Point to Point protocol. Used in ADSP, CDSP, SLPI
+CONFIG_CRYPTO_DEV_QCOM_RNG=y # Random Number Generator hardware found on Qualcomm SoCs
+CONFIG_QCOM_BAM_DMA=y # DMA capabilities for a variety of on-chip devices between memory like low-speed/peripheral subsystems—commonly BLSP (SPI, I2C, UART) and crypto blocks—on Qualcomm SoCs
+CONFIG_CRYPTO_DEV_QCE=y # Qualcomm crypto engine accelerator
+CONFIG_QCOM_LLCC=y # qcom,sm8250-llcc # Last Level Cache Controller(LLCC)
+CONFIG_QCOM_STATS=y # qcom,rpmh-stats # Sleep stats driver # various SoC level low power modes statistics and export to debugfs interface
+CONFIG_QCOM_WDT=y # qcom,kpss-wdt # Watchdog timer support
+CONFIG_INTERCONNECT_QCOM_OSM_L3=y # qcom,sm8250-epss-l3 # Operating State Manager (OSM) interconnect driver which controls the scaling of L3 caches on Qualcomm SoCs
+CONFIG_ARM_QCOM_CPUFREQ_HW=y # qcom,cpufreq-epss # Some QCOM chipsets have a HW engine to offload the steps necessary for changing the frequency of the CPUs
 
 # -----------
 # Experiments
