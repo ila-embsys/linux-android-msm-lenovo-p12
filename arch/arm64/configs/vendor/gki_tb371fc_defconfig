@@ -988,6 +988,23 @@ CONFIG_FUEL_GAUGE_MM8013=y
 CONFIG_USER_NS=y 
 
 # ------------------------------------------------------------------------------
+# Thermal
+# ------------------------------------------------------------------------------
+
+CONFIG_QCOM_TSENS=y # qcom,tsens-v2 # Qualcomm TSENS Temperature Alarm
+CONFIG_QCOM_SPMI_ADC_TM5=y 
+CONFIG_QCOM_SPMI_TEMP_ALARM=y
+CONFIG_QCOM_SPMI_ADC5=y # IIO Voltage PMIC5 ADC driver
+CONFIG_QCOM_LMH=y
+
+# ------------------------------------------------------------------------------
+# Power
+# ------------------------------------------------------------------------------
+
+CONFIG_POWER_RESET_MSM=y # qcom,pshold
+CONFIG_POWER_RESET_QCOM_PON=y # qcom,pm8916-pon
+
+# ------------------------------------------------------------------------------
 # Other
 # ------------------------------------------------------------------------------
 
