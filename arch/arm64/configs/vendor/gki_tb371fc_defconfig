@@ -959,6 +959,12 @@ CONFIG_BT_HCIUART_SERDEV=y
 CONFIG_BT_HCIUART_H4=y
 CONFIG_BT_QCA=y
 
+# ------------------------------------------------------------------------------
+# Other
+# ------------------------------------------------------------------------------
+
+CONFIG_QCOM_GPI_DMA=y # DMA capabilities for a variety of peripheral buses such as I2C, UART, and SPI
+
 # -----------
 # Experiments
 
