@@ -1404,10 +1404,6 @@
  * START: ------------------------------- Touchscreen ----------------------------------
  */
 
-&qupv3_id_2 {
-	status = "okay";
-};
-
 &tlmm {
 	// Group 1: Reset Pin only
 	nvt_ts_reset_active: nvt_ts_reset_active {
@@ -1932,10 +1928,3 @@
 	gpio-reserved-ranges = <28 4>;
 };
 
-&qupv3_id_0 {
-	status = "okay";
-};
-
-&qupv3_id_1 {
-	status = "okay";
-};
