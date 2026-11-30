@@ -1,6 +1,9 @@
 #include <dt-bindings/phy/phy.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/usb/pd.h>
 
 #include "sm8250-lenovo-tb371fc-base.dts"
+#include "pm8150b.dtsi"
 
 /*
  * This file contains changes relevant to described in
@@ -208,7 +211,8 @@
 };
 
 /*
- * No relevant drivers for `pm8150b_charger` and `smb1396`
+ * `pm8150b_charger` is defined in the Charger section below.
+ * No mainline driver yet for the secondary `smb1396` charge pump.
  */
 
 /*
@@ -1353,17 +1357,9 @@
 };
 
 &usb_1_dwc3 {
-	// Since the Type-C analog audio switch (FSA4480)
-	// and other Type-C logic are currently commented out,
-	// the kernel has nothing to actively notify the DWC3 controller
-	// to switch to peripheral mode when a cable is plugged in.
-
-	// dr_mode = "otg";
-	// usb-role-switch;
-	// role-switch-default-mode = "peripheral";
-
-	// Force the controller into peripheral mode
-	dr_mode = "peripheral";
+	dr_mode = "otg";
+	usb-role-switch;
+	role-switch-default-mode = "peripheral";
 };
 
 &usb_1_hsphy {
@@ -1398,6 +1394,188 @@
 
 /*
  * END: -------------------------------- USB -----------------------------------
+ */
+
+/*
+ * START: ---------------------------- USB Type-C ------------------------------
+ */
+
+&spmi_bus {
+	pmic@2 {
+		pon@800 {
+			status = "okay";
+		};
+	};
+};
+
+/*
+ * ADC Thermal Monitor (ADC-TM5)
+ * Likely exposes temperature/voltage channels as thermal sensors to Linux thermal zones
+ * and programs upper and lower voltage/temperature thresholds into the PMIC hardware.
+ *
+ * Looks useful for monitoring the charger IC.
+ */
+
+&pm8150b_adc_tm {
+	status = "okay";
+};
+
+/*
+ * Controls the VBUS output from the Qualcomm PMIC.
+ * Likely needed in host mode to power attached devices.
+ */
+
+&pm8150b_vbus {
+	status = "okay";
+
+	/*
+	 * Original setting `qcom,otg-cl-ua = <1800000>;`
+	 * caps the OTG current limit at 1.8 A.
+	 */
+
+	regulator-min-microamp = <500000>;
+	regulator-max-microamp = <1800000>;
+};
+
+&pm8150b_typec {
+	status = "okay";
+
+	/*
+	 * Original 4.19 definition
+	 *
+	 * ```
+	 *	pm8150b_pdphy: qcom,usb-pdphy@1700 {
+	 *		compatible = "qcom,qpnp-pdphy";
+	 *		<...>
+	 *		qcom,default-sink-caps = <5000 3000 9000 3000 12000 2250>;
+	 *		vdd-pdphy-supply = <&pm8150_l2>;
+	 *		vbus-supply = <&smb5_vbus>;
+	 *		vconn-supply = <&smb5_vconn>;
+	 *	};
+	 * ```
+	 */
+
+	vdd-pdphy-supply = <&vreg_l2a_3p1>;
+	vbus-supply = <&pm8150b_vbus>;
+
+	connector {
+		compatible = "usb-c-connector";
+
+		power-role = "dual";
+		data-role = "dual";
+
+		try-power-role = "sink";
+
+		self-powered;
+
+		/*
+		 * Original setting `qcom,otg-cl-ua = <1800000>;`
+		 * caps the OTG current limit at 1.8 A,
+		 * so use `PDO_FIXED(5000, 1800, ...)`.
+		 */
+
+		source-pdos = <PDO_FIXED(5000, 1800,
+					 PDO_FIXED_DUAL_ROLE |
+					 PDO_FIXED_USB_COMM |
+					 PDO_FIXED_DATA_SWAP)>;
+
+		// Derived from `qcom,default-sink-caps = <5000 3000 9000 3000 12000 2250>`
+		sink-pdos = <PDO_FIXED(5000, 3000,
+				       PDO_FIXED_DUAL_ROLE |
+					PDO_FIXED_USB_COMM |
+					PDO_FIXED_DATA_SWAP)
+			     PDO_FIXED(9000, 3000, 0)
+			     PDO_FIXED(12000, 2250, 0)>;
+
+		op-sink-microwatt = <15000000>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				pm8150b_hs_in: endpoint {
+					remote-endpoint = <&usb_1_dwc3_hs_out>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+
+				pm8150b_ss_in: endpoint {
+					remote-endpoint = <&usb_1_qmpphy_out>;
+				};
+			};
+		};
+	};
+};
+
+&usb_1_dwc3_hs_out {
+	remote-endpoint = <&pm8150b_hs_in>;
+};
+
+&usb_1_qmpphy_out {
+	/* Stage A (direct to Type-C): */
+	remote-endpoint = <&pm8150b_ss_in>;
+
+	/* Stage B (once the ps5169 driver is added, swap to):
+	 * remote-endpoint = <&ps5169_out>;
+	 */
+};
+
+/*
+ * END: ----------------------------- USB Type-C -----------------------------
+ */
+
+/*
+ * START: --------------------------- Charger --------------------------------
+ */
+
+&pm8150b_adc {
+	channel@7 {
+		reg = <ADC5_USB_IN_I>;
+		qcom,pre-scaling = <1 1>;
+		label = "usb_in_i";
+	};
+
+	channel@8 {
+		reg = <ADC5_USB_IN_V_16>;
+		qcom,pre-scaling = <1 16>;
+		label = "usb_in_v_div_16";
+	};
+};
+
+&spmi_bus {
+	pmic@2 {
+		pm8150b_charger: charger@1000 {
+			compatible = "qcom,pm8150b-charger";
+			reg = <0x1000>;
+
+			interrupts = <0x2 0x13 0x4 IRQ_TYPE_EDGE_BOTH>,
+				     <0x2 0x12 0x2 IRQ_TYPE_EDGE_BOTH>,
+				     <0x2 0x16 0x1 IRQ_TYPE_EDGE_RISING>,
+				     <0x2 0x13 0x7 IRQ_TYPE_EDGE_RISING>,
+				     <0x2 0x10 0x1 IRQ_TYPE_EDGE_RISING>;
+			interrupt-names = "usb-plugin",
+					  "bat-ov",
+					  "wdog-bark",
+					  "usbin-icl-change",
+					  "chg-state-change";
+
+			io-channels = <&pm8150b_adc ADC5_USB_IN_I>,
+				      <&pm8150b_adc ADC5_USB_IN_V_16>;
+			io-channel-names = "usbin_i",
+					   "usbin_v";
+
+			monitored-battery = <&battery>;
+		};
+	};
+};
+
+/*
+ * END: ----------------------------- Charger --------------------------------
  */
 
 /*
