@@ -1897,6 +1897,35 @@
  * END: -------------------------------- Wireless -----------------------------------
  */
 
+/*
+ * START: -------------------------------- GPU -----------------------------------
+ */
+
+&gpu {
+	status = "okay";
+
+	zap-shader {
+		firmware-name = "qcom/sm8250/lenovo/tb371fc/a650_zap.mbn";
+	};
+};
+
+&gmu {
+	status = "okay";
+};
+
+/*
+ * START: ----------- HW Video (Video Processing Unit) ------------------------
+ */
+
+&venus {
+	firmware-name = "qcom/sm8250/lenovo/tb371fc/venus.mbn";
+	status = "okay";
+};
+
+/*
+ * END: ----------- HW Video (Video Processing Unit) --------------------------
+ */
+
 // These pins are likely related to an SPI issue that prevents the device from booting.
 // Used as a workaround.
 &tlmm {
