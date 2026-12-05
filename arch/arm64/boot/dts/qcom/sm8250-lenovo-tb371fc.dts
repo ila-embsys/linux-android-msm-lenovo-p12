@@ -974,9 +974,13 @@
 
 		vddio-supply = <&vreg_l14a_1p88>;
 
-		// Taken from "dsi-panel-spinel-tianma-nt36532-dsc-3k-video."dtsi
+		// Taken from "dsi-panel-spinel-tianma-nt36532-dsc-3k-video.dtsi":
 		// qcom,platform-reset-gpio = <&tlmm 69 GPIO_ACTIVE_HIGH>;
-		reset-gpios = <&tlmm 69 GPIO_ACTIVE_HIGH>;
+		//
+		// Works properly with GPIO_ACTIVE_LOW instead.
+		// Downstream dsi-panel uses raw GPIO values and ignores the active flag,
+		// whereas the NT36532 RESX pin is physically active-low, as required by upstream gpiod.
+		reset-gpios = <&tlmm 69 GPIO_ACTIVE_LOW>;
 
 		// While found binding shema doesn't suppose it
 		// keep to follow other "novatek,nt36xxx"
@@ -1189,7 +1193,8 @@
 		vddpos-supply = <&bl_vddpos_5p5>;
 		vddneg-supply = <&bl_vddneg_5p5>;
 
-		enable-gpios = <&tlmm 54 GPIO_ACTIVE_HIGH>;
+		// `backlight0` claims it
+		// enable-gpios = <&tlmm 54 GPIO_ACTIVE_HIGH>;
 
 		// current-num-sinks = <6>;
 
