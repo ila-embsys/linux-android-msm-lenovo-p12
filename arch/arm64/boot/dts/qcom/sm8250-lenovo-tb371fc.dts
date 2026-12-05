@@ -1505,7 +1505,7 @@
 				reg = <1>;
 
 				pm8150b_ss_in: endpoint {
-					remote-endpoint = <&usb_1_qmpphy_out>;
+					remote-endpoint = <&ps5169_in>;
 				};
 			};
 		};
@@ -1517,12 +1517,116 @@
 };
 
 &usb_1_qmpphy_out {
-	/* Stage A (direct to Type-C): */
-	remote-endpoint = <&pm8150b_ss_in>;
+	remote-endpoint = <&ps5169_out>;
+};
 
-	/* Stage B (once the ps5169 driver is added, swap to):
-	 * remote-endpoint = <&ps5169_out>;
-	 */
+/*
+ * Redriver section
+ *
+ * Original definition:
+ * ```
+ * &qupv3_se9_i2c {
+ * 	#address-cells = <1>;
+ * 	#size-cells = <0>;
+ * 	status = "ok";
+ *
+ * 	hq_redriver: hq_redriver@28 {
+ * 		compatible = "hq_redriver,ps5169";
+ * 		reg = <0x28>;
+ * 		extcon = <&pm8150b_pdphy>, <&pm8150b_pdphy>;
+ * 	};
+ * };
+ * ```
+ *
+ * Captured in TWRP (stock 4.19 kernel and DTS) with USB3 active:
+ * ```
+ * TB371FC:/ # dmesg | grep -i -E "ps5169|redriver"
+ * [    0.890620] ssusb redriver hq 3-0028: get chip id: id_1 = 0x69, id_2 = 0x87, revision_1 = 0x0a, revision_2 = 0x00
+ * ```
+ *
+ * ```
+ * TB371FC:/ # i2cdump -f -y 3 0x28
+ *      0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f    0123456789abcdef
+ * 00: 00 e2 00 00 44 40 00 00 00 08 00 00 00 00 00 00    .?..D@...?......
+ * 10: 20 00 00 22 22 54 00 00 0c 0c 28 00 00 00 00 00     ..""T..??(.....
+ * 20: 0a 04 00 00 00 00 00 00 00 00 00 00 0a 04 00 00    ??..........??..
+ * 30: 08 50 f8 00 03 38 05 e0 00 00 01 00 00 00 00 00    ?P?.?8??..?.....
+ * 40: d0 00 00 00 00 22 22 22 22 22 22 00 00 50 60 44    ?....""""""..P`D
+ * 50: 20 87 50 00 11 00 00 00 00 00 00 00 80 66 06 00     ?P.?.......?f?.
+ * 60: 00 03 00 00 00 40 00 03 00 00 00 00 00 00 00 0a    .?...@.?.......?
+ * 70: c0 c8 20 00 00 0c 00 00 7c 20 00 00 00 00 c0 c8    ?? ..?..| ....??
+ * 80: 20 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00     ............?..
+ * 90: 01 00 00 00 00 00 19 00 00 00 00 00 00 00 00 00    ?.....?.........
+ * a0: 02 00 32 c6 00 00 00 00 00 00 00 00 87 69 0a 00    ?.2?........?i?.
+ * b0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ................
+ * c0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ................
+ * d0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ................
+ * e0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ................
+ * f0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00    ................
+ * ```
+ *
+ * Decoded register summary:
+ * ```
+ * | Property				| Registers (Mask)							| Dumped (Masked)			| Match in `ps5169.c`												|
+ * | ---------------------------------- | --------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+ * | `parade,fine-tune-lfps-swing`	| `0x8d`, `0x90` (`BIT(0)`)						| `0x01`, `0x01`			| Enabled (both bits set)											|
+ * | `parade,*-set-gain`		| `0x5c` (`0x10`, `0x04`, `0x01`)					| `0x80` (`0x00`)			| None set													|
+ * | `parade,usb-tx-eq-db`		| `0x50` (`0x70`), `0x5d` (`0x70`), `0x54` (`0xf0`)			| `0x20`, `0x60`, `0x10`		| Exact match: Level 2 -> `<6 5>` (6.5 dB)									|
+ * | `parade,usb-rx-eq-db`		| `0x51` (`0xf6`), `0x77` (`0xf0`), `0x54` (`0x0f`), `0x78` (`0xe1`)	| `0x86`, `0x00`, `0x01`, `0x60`	| Partial / chip default (closest: `<5 2>` or `<6 0>`, but `0x78=0x7c` isn't in the table)			|
+ * | `parade,dp-eq-db`			| `0x52` (`0x70`), `0x5e` (`0x07`) 					| `0x50`, `0x06`			| Not exact / chip default (between `<8 0>` `{0x40, 0x06}` and `<8 5>` `{0x50, 0x07}`; DP was off during dump)	|
+ * ```
+ */
+
+&gpi_dma1 {
+	status = "okay";
+};
+
+&qupv3_id_1 {
+	status = "okay";
+};
+
+&i2c9 {
+	status = "okay";
+
+	typec-retimer@28 {
+		compatible = "parade,ps5169";
+		reg = <0x28>;
+
+		orientation-switch;
+		retimer-switch;
+
+		/*
+		 * vcc-supply and reset-gpios are omitted: the vendor DTS does not
+		 * specify them and the redriver is already powered and out of reset.
+		 */
+
+		parade,usb-tx-eq-db = <6 5>; /* 6.5 dB */
+
+		parade,fine-tune-lfps-swing;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				ps5169_in: endpoint {
+					remote-endpoint = <&pm8150b_ss_in>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+
+				ps5169_out: endpoint {
+					remote-endpoint = <&usb_1_qmpphy_out>;
+				};
+			};
+
+			/* PS5169 doesn't have an integrated AUX switch, so no port@2 */
+		};
+	};
 };
 
 /*
