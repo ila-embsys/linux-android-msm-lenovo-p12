@@ -2310,10 +2310,16 @@ EXPORT_SYMBOL_GPL(typec_get_orientation);
 int typec_set_mode(struct typec_port *port, int mode)
 {
 	struct typec_mux_state state = { };
+	struct typec_retimer_state retimer_state = { };
+	int ret;
 
 	state.mode = mode;
+	ret = typec_mux_set(port->mux, &state);
+	if (ret)
+		return ret;
 
-	return typec_mux_set(port->mux, &state);
+	retimer_state.mode = mode;
+	return typec_retimer_set(port->retimer, &retimer_state);
 }
 EXPORT_SYMBOL_GPL(typec_set_mode);
 
