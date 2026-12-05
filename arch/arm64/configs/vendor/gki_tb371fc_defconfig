@@ -995,6 +995,8 @@ CONFIG_USER_NS=y
 CONFIG_TYPEC_QCOM_PMIC=y
 CONFIG_REGULATOR_QCOM_USB_VBUS=y # The regulator that supplies the VBUS output
 
+CONFIG_TYPEC_MUX_PS5169=y
+
 # ------------------------------------------------------------------------------
 # Charger
 # ------------------------------------------------------------------------------
