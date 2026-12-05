@@ -427,11 +427,16 @@ static int ps5169_probe(struct i2c_client *client)
 
 	mutex_init(&ps5169->lock);
 
-	ps5169->vcc = devm_regulator_get(dev, "vcc");
-	if (IS_ERR(ps5169->vcc))
-		return dev_err_probe(dev, PTR_ERR(ps5169->vcc), "Failed to get vcc-supply\n");
+	ps5169->vcc = devm_regulator_get_optional(dev, "vcc");
+	if (IS_ERR(ps5169->vcc)) {
+		if (PTR_ERR(ps5169->vcc) == -ENODEV)
+			ps5169->vcc = NULL;
+		else
+			return dev_err_probe(dev, PTR_ERR(ps5169->vcc),
+					     "Failed to get vcc-supply\n");
+	}
 
-	ps5169->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
+	ps5169->reset_gpio = devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_LOW);
 	if (IS_ERR(ps5169->reset_gpio))
 		return dev_err_probe(dev, PTR_ERR(ps5169->reset_gpio),
 				     "Failed to get reset-gpios\n");
@@ -451,17 +456,21 @@ static int ps5169_probe(struct i2c_client *client)
 		goto switch_put;
 	}
 
-	ret = regulator_enable(ps5169->vcc);
-	if (ret) {
-		dev_err(dev, "Failed to enable vcc-supply\n");
-		goto mux_put;
+	if (ps5169->vcc) {
+		ret = regulator_enable(ps5169->vcc);
+		if (ret) {
+			dev_err(dev, "Failed to enable vcc-supply\n");
+			goto mux_put;
+		}
 	}
 
 	/* Reset the retimer */
-	gpiod_set_value(ps5169->reset_gpio, 1);
-	usleep_range(1000, 1500);
-	gpiod_set_value(ps5169->reset_gpio, 0);
-	usleep_range(10000, 11000);
+	if (ps5169->reset_gpio) {
+		gpiod_set_value(ps5169->reset_gpio, 1);
+		usleep_range(1000, 1500);
+		gpiod_set_value(ps5169->reset_gpio, 0);
+		usleep_range(10000, 11000);
+	}
 
 	ret = regmap_raw_read(ps5169->regmap, PS5169_CHIP_ID_REG, &chip_id, sizeof(chip_id));
 	if (ret) {
@@ -548,7 +557,8 @@ switch_unregister:
 	typec_switch_unregister(ps5169->sw);
 
 vcc_disable:
-	regulator_disable(ps5169->vcc);
+	if (ps5169->vcc)
+		regulator_disable(ps5169->vcc);
 
 mux_put:
 	typec_mux_put(ps5169->typec_mux);
@@ -565,7 +575,8 @@ static void ps5169_remove(struct i2c_client *client)
 	typec_retimer_unregister(ps5169->retimer);
 	typec_switch_unregister(ps5169->sw);
 
-	regulator_disable(ps5169->vcc);
+	if (ps5169->vcc)
+		regulator_disable(ps5169->vcc);
 
 	typec_mux_put(ps5169->typec_mux);
 	typec_switch_put(ps5169->typec_switch);
