@@ -975,6 +975,12 @@ CONFIG_BT_HCIUART_SERDEV=y
 CONFIG_BT_HCIUART_H4=y
 CONFIG_BT_QCA=y
 
+# Required for POSIX ACLs on devtmpfs/tmpfs so udev/systemd-logind (uaccess)
+# can grant the active session user access to /dev/rfkill (fixes gsd-rfkill
+# failing to open /dev/rfkill and GNOME Settings showing "No Bluetooth Found"),
+# as well as DRM (/dev/dri/*) and other uaccess-managed device nodes.
+CONFIG_TMPFS_POSIX_ACL=y
+
 # ------------------------------------------------------------------------------
 # Battery
 # ------------------------------------------------------------------------------
