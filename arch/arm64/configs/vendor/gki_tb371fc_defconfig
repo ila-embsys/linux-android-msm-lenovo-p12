@@ -975,6 +975,12 @@ CONFIG_BT_HCIUART_SERDEV=y
 CONFIG_BT_HCIUART_H4=y
 CONFIG_BT_QCA=y
 
+# Required for POSIX ACLs on devtmpfs/tmpfs so udev/systemd-logind (uaccess)
+# can grant the active session user access to /dev/rfkill (fixes gsd-rfkill
+# failing to open /dev/rfkill and GNOME Settings showing "No Bluetooth Found"),
+# as well as DRM (/dev/dri/*) and other uaccess-managed device nodes.
+CONFIG_TMPFS_POSIX_ACL=y
+
 # ------------------------------------------------------------------------------
 # Battery
 # ------------------------------------------------------------------------------
@@ -1003,6 +1009,35 @@ CONFIG_TYPEC_MUX_PS5169=y
 
 CONFIG_CHARGER_QCOM_SMB2=y
 # CONFIG_QCOM_SPMI_VADC=y
+
+# ------------------------------------------------------------------------------
+# Sound
+# ------------------------------------------------------------------------------
+
+CONFIG_QCOM_FASTRPC=y # remote method invocations to applications DSP processor.
+
+# ADSP % CDSP
+CONFIG_QCOM_Q6V5_PAS=y # qcom,sm8250-adsp-pas # Qualcomm Hexagon v5 Peripheral Authentication Service support 
+CONFIG_QCOM_APR=y # qcom,apr-v2 # Qualcomm APR/GPR Bus (Asynchronous/Generic Packet Router)
+
+CONFIG_SND_SOC_QCOM=y
+CONFIG_SND_SOC_QDSP6=y
+# CONFIG_SND_SOC_QDSP6_CORE=y # qcom,q6core
+
+# CONFIG_SND_SOC_QDSP6_AFE=y # qcom,q6afe
+# CONFIG_SND_SOC_QDSP6_AFE_DAI=y # qcom,q6afe-dais
+# CONFIG_SND_SOC_QDSP6_AFE_CLOCKS=y # qcom,q6afe-clocks
+
+# CONFIG_SND_SOC_QDSP6_ASM=y # qcom,q6asm
+# CONFIG_SND_SOC_QDSP6_ASM_DAI=y # qcom,q6asm-dais
+
+# CONFIG_SND_SOC_QDSP6_ADM=y # qcom,q6adm
+# CONFIG_SND_SOC_QDSP6_ROUTING=y # qcom,q6adm-routing
+
+
+# CONFIG_SOUNDWIRE_QCOM=y # qcom,soundwire-v1.5.1 # Qualcomm SoundWire Master driver
+# CONFIG_SND_SOC_LPASS_WSA_MACRO=y # qcom,sm8250-lpass-wsa-macro # Qualcomm WSA Macro in LPASS(Low Power Audio SubSystem)
+# CONFIG_SND_SOC_LPASS_VA_MACRO=y # qcom,sm8250-lpass-va-macro #  Qualcomm VA Macro in LPASS(Low Power Audio SubSystem)
 
 # ------------------------------------------------------------------------------
 # Thermal
