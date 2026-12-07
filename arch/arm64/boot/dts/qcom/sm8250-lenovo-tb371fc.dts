@@ -1494,6 +1494,13 @@
 
 		op-sink-microwatt = <15000000>;
 
+		altmodes {
+			displayport {
+				svid = /bits/ 16 <0xff01>; // The SVID number of `0xFF01` is for DisplayPort Alt Mode
+				vdo = <0x00001c46>; // (0x00001c46 = DFP_D, HBR3, receptacle, pin assignments C, D, and E.)
+			};
+		};
+
 		ports {
 			#address-cells = <1>;
 			#size-cells = <0>;
@@ -1511,6 +1518,14 @@
 
 				pm8150b_ss_in: endpoint {
 					remote-endpoint = <&ps5169_in>;
+				};
+			};
+
+			port@2 {
+				reg = <2>;
+
+				pm8150b_sbu_out: endpoint {
+					remote-endpoint = <&fsa4480_sbu_mux>;
 				};
 			};
 		};
@@ -1607,6 +1622,19 @@
 
 		parade,usb-tx-eq-db = <6 5>; /* 6.5 dB */
 
+		/*
+		 * parade,dp-eq-db and parade,usb-rx-eq-db are omitted because
+		 * the stock register values captured above do not match any of
+		 * the discrete presets currently supported by ps5169.c and
+		 * parade,ps5169.yaml. Leaving them unset skips writing those
+		 * registers in ps5169_init(), preserving the chip's defaults.
+		 *
+		 * Closest valid binding values if tuning is needed or the
+		 * driver/binding is extended in the future:
+		 */
+		// parade,dp-eq-db = <8 0>; /* or <8 5>; dumped {0x50, 0x06} is between <8 0> {0x40, 0x06} and <8 5> {0x50, 0x07} */
+		// parade,usb-rx-eq-db = <5 2>; /* or <6 0>; dumped {0x86, 0x00, 0x01, 0x60} has 0x78=0x7c (masked 0x60), absent from driver table */
+
 		parade,fine-tune-lfps-swing;
 
 		ports {
@@ -1632,6 +1660,57 @@
 			/* PS5169 doesn't have an integrated AUX switch, so no port@2 */
 		};
 	};
+};
+
+/*
+ * Audio Switch Section
+ */
+
+&gpi_dma2 {
+	status = "okay";
+};
+
+&qupv3_id_2 {
+	status = "okay";
+};
+
+&i2c19 {
+	status = "okay";
+
+	typec-mux@42 {
+		compatible = "fcs,fsa4480";
+		reg = <0x42>;
+
+		mode-switch;
+		orientation-switch;
+
+		port {
+			fsa4480_sbu_mux: endpoint {
+				remote-endpoint = <&pm8150b_sbu_out>;
+			};
+		};
+	};
+};
+
+/*
+ * Display Port Section
+ */
+
+&mdss_dp {
+	status = "okay";
+};
+
+&mdss_dp_out {
+	/* Allow all 4 DP lanes (Pin Assignment C/E); 2 lanes capped RBR sinks to 640x480 */
+	data-lanes = <0 1 2 3>;
+	/* RBR (1.62G), HBR (2.7G), HBR2 (5.4G), HBR3 (8.1G); driver caps to HBR2 if omitted */
+	link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000 8100000000>;
+	/* Links DP controller into the QMP PHY -> PS5169 -> PM8150B Type-C DRM HPD bridge chain */
+	remote-endpoint = <&usb_1_qmpphy_dp_in>;
+};
+
+&usb_1_qmpphy_dp_in {
+	remote-endpoint = <&mdss_dp_out>;
 };
 
 /*
