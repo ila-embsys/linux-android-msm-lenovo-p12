@@ -3242,9 +3242,7 @@ static void tfa98xx_i2c_remove(struct i2c_client *i2c)
 	tfa98xx_debug_remove(tfa98xx);
 #endif
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4,18,0)
-	snd_soc_unregister_component(&i2c->dev);
-#else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4,18,0)
 	snd_soc_unregister_codec(&i2c->dev);
 #endif
 
