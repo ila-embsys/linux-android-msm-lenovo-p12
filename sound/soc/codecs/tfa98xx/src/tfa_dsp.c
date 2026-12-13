@@ -251,7 +251,7 @@ static char *tfatfd_irq_info[] = {
 	"Brown out VDDD",
 	"Clock out of range",
 	"Overvoltage protection",
-	"Qpump fail"
+	"Qpump fail",
 	"Overvoltage protection",
 	"Qpump fail",
 	"Undervoltage VDDP",
