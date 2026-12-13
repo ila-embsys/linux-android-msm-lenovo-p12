@@ -1917,6 +1917,7 @@
 	novatek@0 {
 		compatible = "novatek,NVT-ts-spi";
 		reg = <0>; //Same as CS ID
+		panel = <&display_panel>;
 		status = "okay";
 
 		pinctrl-names = "default";

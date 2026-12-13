@@ -85,6 +85,8 @@ static void nvt_panel_notifier_callback(enum panel_event_notifier_tag tag,
 #elif IS_ENABLED(NVT_MTK_DRM_NOTIFY)
 static int nvt_mtk_drm_notifier_callback(struct notifier_block *nb,
 		unsigned long event, void *data);
+#elif IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
+static const struct drm_panel_follower_funcs nvt_panel_follower_funcs;
 #endif
 
 uint32_t ENG_RST_ADDR  = 0x7FFF80;
@@ -2157,7 +2159,7 @@ static int32_t nvt_ts_check_chip_ver_trim_loop(void) {
 	return ret;
 }
 
-#if IS_ENABLED(NVT_DRM_PANEL_NOTIFY) || IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY)
+#if IS_ENABLED(NVT_DRM_PANEL_NOTIFY) || IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY) || IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
 static int nvt_ts_check_dt(struct device_node *np)
 {
 	int i;
@@ -2174,7 +2176,9 @@ static int nvt_ts_check_dt(struct device_node *np)
 		panel = of_drm_find_panel(node);
 		of_node_put(node);
 		if (!IS_ERR(panel)) {
+#if IS_ENABLED(NVT_DRM_PANEL_NOTIFY) || IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY)
 			active_panel = panel;
+#endif
 			return 0;
 		}
 	}
@@ -2193,7 +2197,7 @@ return:
 static int32_t nvt_ts_probe(struct spi_device *client)
 {
 	int32_t ret = 0;
-#if IS_ENABLED(NVT_DRM_PANEL_NOTIFY) || IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY)
+#if IS_ENABLED(NVT_DRM_PANEL_NOTIFY) || IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY) || IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
 	struct device_node *dp = NULL;
 #endif
 #if IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY)
@@ -2203,7 +2207,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	int32_t retry = 0;
 #endif
 
-#if IS_ENABLED(NVT_DRM_PANEL_NOTIFY) || IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY)
+#if IS_ENABLED(NVT_DRM_PANEL_NOTIFY) || IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY) || IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
 	dp = client->dev.of_node;
 
 	ret = nvt_ts_check_dt(dp);
@@ -2541,6 +2545,17 @@ static int32_t nvt_ts_probe(struct spi_device *client)
         NVT_ERR("register mtk_disp_notifier failed\n");
         goto err_register_suspend_resume_failed;
     }
+#elif IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
+	if (drm_is_panel_follower(&client->dev)) {
+		bTouchIsAwake = 1;
+		ts->panel_follower.funcs = &nvt_panel_follower_funcs;
+		ret = drm_panel_add_follower(&client->dev, &ts->panel_follower);
+		if (ret < 0) {
+			NVT_ERR("register drm_panel_follower failed. ret=%d\n", ret);
+			goto err_register_suspend_resume_failed;
+		}
+		ts->panel_follower_added = true;
+	}
 #endif
 
 #if NVT_CHARGER_NOTIFIER_CALLBACK
@@ -2579,13 +2594,19 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 		panel_event_notifier_unregister(notifier_cookie);
 #elif IS_ENABLED(NVT_MTK_DRM_NOTIFY)
     mtk_disp_notifier_unregister(&ts->disp_notifier);
+#elif IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
+	if (ts->panel_follower_added) {
+		drm_panel_remove_follower(&ts->panel_follower);
+		ts->panel_follower_added = false;
+	}
 #endif
 #if IS_ENABLED(NVT_DRM_PANEL_NOTIFY) \
  || IS_ENABLED(NVT_MSM_DRM_NOTIFY) \
  || IS_ENABLED(NVT_FB_NOTIFY) \
  || IS_ENABLED(NVT_EARLYSUSPEND_NOTIFY) \
  || IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY) \
- || IS_ENABLED(NVT_MTK_DRM_NOTIFY)
+ || IS_ENABLED(NVT_MTK_DRM_NOTIFY) \
+ || IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
 err_register_suspend_resume_failed:
 #endif
 #if NVT_TOUCH_EXT_PROC
@@ -2697,6 +2718,11 @@ static int32_t nvt_ts_remove(struct spi_device *client)
 		panel_event_notifier_unregister(notifier_cookie);
 #elif IS_ENABLED(NVT_MTK_DRM_NOTIFY)
     mtk_disp_notifier_unregister(&ts->disp_notifier);
+#elif IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
+	if (ts->panel_follower_added) {
+		drm_panel_remove_follower(&ts->panel_follower);
+		ts->panel_follower_added = false;
+	}
 #endif
 
 #if NVT_TOUCH_EXT_PROC
@@ -2791,6 +2817,11 @@ static void nvt_ts_shutdown(struct spi_device *client)
 		panel_event_notifier_unregister(notifier_cookie);
 #elif IS_ENABLED(NVT_MTK_DRM_NOTIFY)
     mtk_disp_notifier_unregister(&ts->disp_notifier);
+#elif IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
+	if (ts->panel_follower_added) {
+		drm_panel_remove_follower(&ts->panel_follower);
+		ts->panel_follower_added = false;
+	}
 #endif
 
 #if NVT_TOUCH_EXT_PROC
@@ -2828,7 +2859,8 @@ static void nvt_ts_shutdown(struct spi_device *client)
  || IS_ENABLED(NVT_FB_NOTIFY) \
  || IS_ENABLED(NVT_EARLYSUSPEND_NOTIFY) \
  || IS_ENABLED(NVT_QCOM_PANEL_EVENT_NOTIFY) \
- || IS_ENABLED(NVT_MTK_DRM_NOTIFY)
+ || IS_ENABLED(NVT_MTK_DRM_NOTIFY) \
+ || IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
 
 /*******************************************************
 Description:
@@ -3156,6 +3188,28 @@ static int nvt_mtk_drm_notifier_callback(struct notifier_block *nb,
 
     return 0;
 }
+#elif IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
+static int nvt_panel_prepared(struct drm_panel_follower *follower)
+{
+	struct nvt_ts_data *data = container_of(follower, struct nvt_ts_data, panel_follower);
+
+	if (bTouchIsAwake)
+		return 0;
+
+	return nvt_ts_resume(&data->client->dev);
+}
+
+static int nvt_panel_unpreparing(struct drm_panel_follower *follower)
+{
+	struct nvt_ts_data *data = container_of(follower, struct nvt_ts_data, panel_follower);
+
+	return nvt_ts_suspend(&data->client->dev);
+}
+
+static const struct drm_panel_follower_funcs nvt_panel_follower_funcs = {
+	.panel_prepared = nvt_panel_prepared,
+	.panel_unpreparing = nvt_panel_unpreparing,
+};
 #endif
 
 #if NVT_PM_WAIT_BUS_RESUME_COMPLETE

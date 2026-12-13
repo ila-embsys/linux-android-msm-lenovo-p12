@@ -26,6 +26,10 @@
 #include <linux/version.h>
 #include <linux/power_supply.h>
 
+#if IS_ENABLED(CONFIG_DRM_PANEL)
+#include <drm/drm_panel.h>
+#endif
+
 #ifdef CONFIG_HAS_EARLYSUSPEND
 #include <linux/earlysuspend.h>
 #endif
@@ -113,8 +117,8 @@ extern const uint16_t touch_key_array[TOUCH_KEY_NUM];
 #define NVT_TOUCH_SUPPORT_HW_RST 1
 
 //---Customerized func.---
-#define NVT_TOUCH_PROC 1
-#define NVT_TOUCH_EXT_PROC 1
+#define NVT_TOUCH_PROC 0
+#define NVT_TOUCH_EXT_PROC 0
 
 #if IS_ENABLED(CONFIG_FACTORY_BUILD)
 #define NVT_SAVE_TEST_DATA_IN_FILE 1
@@ -172,6 +176,8 @@ extern const uint16_t gesture_key_array[];
 #define NVT_QCOM_PANEL_EVENT_NOTIFY 1
 #elif IS_ENABLED(CONFIG_DRM_MEDIATEK) || IS_ENABLED(CONFIG_DRM_MEDIATEK_V2)
 #define NVT_MTK_DRM_NOTIFY 1
+#elif IS_ENABLED(CONFIG_DRM_PANEL)
+#define NVT_DRM_PANEL_FOLLOWER 1
 #endif
 #endif
 
@@ -205,6 +211,9 @@ struct nvt_ts_data {
 	struct early_suspend early_suspend;
 #elif IS_ENABLED(NVT_MTK_DRM_NOTIFY)
 	struct notifier_block disp_notifier;
+#elif IS_ENABLED(NVT_DRM_PANEL_FOLLOWER)
+	struct drm_panel_follower panel_follower;
+	bool panel_follower_added;
 #endif
 	uint8_t fw_ver;
 	uint8_t x_num;
