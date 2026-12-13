@@ -1025,8 +1025,12 @@ CONFIG_QCOM_LMH=y
 # Power
 # ------------------------------------------------------------------------------
 
-CONFIG_POWER_RESET_MSM=y # qcom,pshold
-CONFIG_POWER_RESET_QCOM_PON=y # qcom,pm8916-pon
+CONFIG_POWER_RESET_QCOM_PON=y # qcom,pm8998-pon
+CONFIG_INPUT_PM8941_PWRKEY=y # qcom,pm8941-resin qcom,pm8941-pwrkey
+
+# Drives the SoC PS_HOLD register to power off or reset the PMIC directly.
+# Disabled because ARM PSCI 1.1 firmware handles reboot and poweroff cleanly on SM8250.
+# CONFIG_POWER_RESET_MSM=y # qcom,pshold
 
 # ------------------------------------------------------------------------------
 # Other

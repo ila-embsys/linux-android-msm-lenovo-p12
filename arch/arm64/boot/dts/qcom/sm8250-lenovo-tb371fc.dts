@@ -1513,14 +1513,6 @@
  * START: ---------------------------- USB Type-C ------------------------------
  */
 
-&spmi_bus {
-	pmic@2 {
-		pon@800 {
-			status = "okay";
-		};
-	};
-};
-
 /*
  * ADC Thermal Monitor (ADC-TM5)
  * Likely exposes temperature/voltage channels as thermal sensors to Linux thermal zones
@@ -2394,6 +2386,112 @@
 
 /*
  * END: ----------- HW Video (Video Processing Unit) --------------------------
+ */
+
+/*
+ * START: -------------------------- Buttons ----------------------------------
+ */
+
+/*
+ * Original 4.19 definition:
+ *
+ * ```
+ * qcom,power-on@800 {
+ * 	compatible = "qcom,qpnp-power-on";
+ * 	reg = <0x800 0x100>;
+ * 	interrupts = <0x00 0x08 0x00 IRQ_TYPE_EDGE_BOTH>,
+ * 			 <0x00 0x08 0x01 IRQ_TYPE_EDGE_BOTH>;
+ * 	interrupt-names = "kpdpwr", "resin";
+ * 	qcom,pon-dbc-delay = <15625>;
+ * 	qcom,kpdpwr-sw-debounce;
+ * 	qcom,system-reset;
+ * 	qcom,store-hard-reset-reason;
+ * 	qcom,pon_1 {
+ * 		qcom,pon-type = <PON_POWER_ON_TYPE_KPDPWR>;
+ * 		linux,code = <KEY_POWER>;
+ * 		qcom,pull-up;
+ * 	};
+ * 	qcom,pon_2 {
+ * 		qcom,pon-type = <PON_POWER_ON_TYPE_RESIN>;
+ * 		linux,code = <KEY_VOLUMEDOWN>;
+ * 		qcom,pull-up;
+ * 	};
+ * };
+ * ```
+ */
+
+&pon_pwrkey {
+	status = "okay";
+};
+
+&pon_resin {
+	status = "okay";
+
+	linux,code = <KEY_VOLUMEDOWN>;
+};
+
+/*
+ * Original 4.19 definitions:
+ *
+ * ```
+ * gpio_keys {
+ * 	compatible = "gpio-keys";
+ * 	label = "gpio-keys";
+ * 	pinctrl-names = "default";
+ * 	pinctrl-0 = <&key_vol_up_default>;
+ * 	vol_up {
+ * 		label = "volume_up";
+ * 		gpios = <&pm8150_gpios 6 GPIO_ACTIVE_LOW>;
+ * 		linux,input-type = <EV_KEY>;
+ * 		linux,code = <KEY_VOLUMEUP>;
+ * 		gpio-key,wakeup;
+ * 		debounce-interval = <15>;
+ * 		linux,can-disable;
+ * 	};
+ * };
+ *
+ * key_vol_up {
+ * 	key_vol_up_default: key_vol_up_default {
+ * 		pins = "gpio6";
+ * 		function = PMIC_GPIO_FUNC_NORMAL;
+ * 		input-enable;
+ * 		bias-pull-up;
+ * 		power-source = <1>;
+ * 	};
+ * };
+ * ```
+ */
+
+/ {
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		pinctrl-0 = <&vol_up_n>;
+		pinctrl-names = "default";
+
+		key-vol-up {
+			label = "Volume Up";
+			gpios = <&pm8150_gpios 6 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_VOLUMEUP>;
+			debounce-interval = <15>;
+			linux,can-disable;
+			wakeup-source;
+		};
+	};
+};
+
+&pm8150_gpios {
+	vol_up_n: vol-up-n-state {
+		pins = "gpio6";
+		function = "normal";
+		power-source = <1>;
+		input-enable;
+		bias-pull-up;
+	};
+};
+
+/*
+ * END: -------------------------- Buttons ----------------------------------
  */
 
 // These pins are likely related to an SPI issue that prevents the device from booting.
