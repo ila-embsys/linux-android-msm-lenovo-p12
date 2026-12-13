@@ -25,7 +25,6 @@ endif
 ifneq ($(KERNELRELEASE),)
 
 EXTRA_CFLAGS += -I$(PLMA_TFA_AUDIO_DRV_DIR)/inc
-EXTRA_CFLAGS += -Werror
 
 obj-$(CONFIG_SND_SOC_TFA98XX) := snd-soc-tfa98xx.o
 
