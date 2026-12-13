@@ -252,8 +252,6 @@ static char *tfatfd_irq_info[] = {
 	"Clock out of range",
 	"Overvoltage protection",
 	"Qpump fail",
-	"Overvoltage protection",
-	"Qpump fail",
 	"Undervoltage VDDP",
 	"Overvoltage VDDP"};
 
@@ -316,18 +314,21 @@ int tfa_irq_report(struct tfa_device *tfa)
 
 	if ( tfa->dev_ops.get_mtpb ) /* new types do not have mtp */
 	{
+		BUILD_BUG_ON(ARRAY_SIZE(tfa987x_irq_info) != ARRAY_SIZE(Tfa9878IrqNames) - 1);
 		irq_max = ARRAY_SIZE(tfa987x_irq_info);
 		irq_names = Tfa9878IrqNames;
 		irq_info = tfa987x_irq_info;
 	} 
 	else if (tfa->revid == 0x00000a15)
 	{
+		BUILD_BUG_ON(ARRAY_SIZE(tfatfd_irq_info) != ARRAY_SIZE(tfd1015_irq_names_ie_order) - 1);
 		irq_max = ARRAY_SIZE(tfatfd_irq_info);
 		irq_names = tfd1015_irq_names_ie_order;
 		irq_info = tfatfd_irq_info;
 	}
 	else
 	{
+		BUILD_BUG_ON(ARRAY_SIZE(tfa986x_irq_info) != ARRAY_SIZE(tfa986x_irq_names) - 1);
 		irq_max = ARRAY_SIZE(tfa986x_irq_info);
 		irq_names = tfa986x_irq_names;
 		irq_info = tfa986x_irq_info;
