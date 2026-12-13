@@ -2011,7 +2011,6 @@ static enum Tfa98xx_Error tfa986x_specific(struct tfa_device *tfa)
 		switch (type)
 		{
 			case 0x0:
-				rev = rev;
 			break;
 			case 0x1:
 				rev = rev + 0x100000;
@@ -2021,6 +2020,7 @@ static enum Tfa98xx_Error tfa986x_specific(struct tfa_device *tfa)
 			break;
 			case 0x3:
 				rev = rev + 0x300000;
+			break;
 			default:
 			break;
 		}
