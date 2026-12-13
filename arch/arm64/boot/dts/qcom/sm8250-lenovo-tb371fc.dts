@@ -184,11 +184,120 @@
 	 * one description for whole battery pack, and
 	 * one fuel gauge handling the whole pack?
 	 */
+
 	battery: battery {
+		/*
+		 * This node is used directly by the SMB5 charger driver
+		 * (qcom_smbx). The `mitsumi,mm8013` fuel gauge driver does not
+		 * read the battery node at all, as the IC relies on built-in
+		 * configuration.
+		 *
+		 * In addition to the original 4.19 DTS, live parameters were
+		 * captured from `/sys/class/power_supply/` under TWRP running
+		 * the stock kernel:
+		 *
+		 *   /bms/charge_full_design:10200000
+		 *   /bms/charge_full:10200000
+		 *   /bms/voltage_max:4480000
+		 *
+		 *   /main/constant_charge_current_max:300000
+		 *   /main/voltage_max:4450000
+		 *
+		 *   /battery/charge_full_design:10200000
+		 *   /battery/technology:Li-ion
+		 *   /battery/constant_charge_current_max:3000000
+		 *   /battery/charger_temp_max:800
+		 *   /battery/charge_full:10200000
+		 *   /battery/voltage_max:4450000
+		 *   /battery/recharge_soc:4350
+		 */
+
 		compatible = "simple-battery";
-		voltage-min-design-microvolt = <3870000>; // Nominal voltage
-		voltage-max-design-microvolt = <4450000>; // Limited charge voltage
-		charge-full-design-microamp-hours = <10000000>; // Rated capacity
+
+		device-chemistry = "lithium-ion";
+
+		/* Typical capacity from battery label and live kernel capture */
+		charge-full-design-microamp-hours = <10200000>;
+
+		/*
+		 * The backported SMB5 driver (`qcom_smbx`, from mailing list
+		 * patch "power: supply: qcom_smbx: add SMB5 support") only
+		 * reads three properties from the battery node:
+		 *
+		 *   - `batt_info->constant_charge_voltage_max_uv`
+		 *   - `batt_info->voltage_max_design_uv`
+		 *   - `batt_info->constant_charge_current_max_ua`
+		 *
+		 * For float voltage, it uses `constant_charge_voltage_max_uv`
+		 * if present, falling back to `voltage_max_design_uv`.
+		 */
+
+		voltage-max-design-microvolt = <4450000>; /* From battery label ("Limited Charge Voltage") */
+		voltage-min-design-microvolt = <3400000>; /* BMS reports 0% at 3.4V */
+
+		/*
+		 * Although `/bms/voltage_max` reports 4480000 uV,
+		 * `/battery/voltage_max` and the battery label list 4450000 uV,
+		 * and `/battery/recharge_soc` is 4350, live charging tests in
+		 * TWRP on the stock kernel showed current draw dropping to 0 mA
+		 * around ~4.3 V, effectively stopping charging:
+		 *
+		 *   Captured at full charge:
+		 *   - /bms/voltage_now:4315000
+		 *   - /bms/current_now:0
+		 *   - /bms/real_capacity:99
+		 *   - /bms/capacity:99
+		 *   - /bms/voltage_ocv:4315000
+		 *
+		 *   - /battery/charge_done:0
+		 *   - /battery/current_now:0
+		 *   - /battery/voltage_now:4315000
+		 *   - /battery/status:1:Charging
+		 *
+		 * Because `qcom_smbx` prefers `constant-charge-voltage-max-microvolt`,
+		 * setting it to 4.3 V (4300000 uV) reproduces the same 0 mA
+		 * behavior observed from the BMS. Raising it by one step to
+		 * 4.35 V (4350000 uV) pushes an additional ~0.5 A into the
+		 * battery at ~4.31 V, where the stock kernel draws 0 mA.
+		 *
+		 * Even though the BMS did not assert `charge_done` or leave
+		 * `Charging` status, keeping this capped at 4.3 V is the safer
+		 * choice until further testing explains why the stock kernel
+		 * stops drawing current at ~4.3 V.
+		 */
+		constant-charge-voltage-max-microvolt = <4300000>;
+
+		/*
+		 * The original DTS sets `qcom,fcc-max-ua = <6000000>` and
+		 * `qcom,fastchg-current-ma = <6000>`, whereas live sysfs
+		 * `/battery/constant_charge_current_max` reports 3000000 uA
+		 * (matching the 3 A cap in `qcom,jeita-fcc-ranges`).
+		 *
+		 * Without the secondary SMB1396 charge pump and without thermal
+		 * or overload testing of PM8150B charging alone, keep this
+		 * conservatively limited to 1.5 A.
+		 */
+		constant-charge-current-max-microamp = <1500000>;
+
+		/*
+		 * Original 4.19 definition: `qcom,auto-recharge-vbat-mv = <4380>`.
+		 * Currently unused by `qcom_smbx`.
+		 */
+		// re-charge-voltage-microvolt = <4380000>;
+
+		/*
+		 * Original 4.19 JEITA definitions:
+		 *   - `lenovo,jeita_enable = <1>`
+		 *   - `qcom,jeita-fv-ranges = <0 500 4450000>` // 0.0°C to 50.0°C -> 4.45 V
+		 *   - `qcom,jeita-fcc-ranges = <0   150 3000000>,` //  0.0°C to 15.0°C -> 3.0 A
+		 *                             `<150 450 3000000>,` // 15.0°C to 45.0°C -> 3.0 A
+		 *                             `<450 500 3000000>;` // 45.0°C to 50.0°C -> 3.0 A
+		 */
+
+		/* JEITA FV/FCC tables span 0–50 °C; conservatively narrowed to 0–45 °C */
+		operating-range-celsius = <0 45>;
+		/* Alert thresholds set slightly narrower than the operating range */
+		alert-celsius = <5 40>;
 	};
 };
 
@@ -206,7 +315,6 @@
 	fuel-gauge@55 {
 		compatible = "mitsumi,mm8013";
 		reg = <0x55>;
-		monitored-battery = <&battery>;
 	};
 };
 
