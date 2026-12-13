@@ -11,8 +11,6 @@
 
 	model = "Lenovo Xiaoxin Pad Pro 12.7 TB371FC";
 	compatible = "lenovo,tb371fc", "qcom,sm8250";
-	qcom,board-id = <0 0>;
-
 
 	/* May be required for bootloader to select correct board */
 	qcom,msm-id = <QCOM_ID_SM8250 0x20001>; /* SM8250 v2.1 */
