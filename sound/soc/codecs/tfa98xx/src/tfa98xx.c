@@ -21,6 +21,7 @@
 #include <sound/pcm_params.h>
 #include <sound/soc.h>
 #include <linux/of_gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/delay.h>
 #include <linux/device.h>
 #include <linux/firmware.h>
@@ -2066,11 +2067,11 @@ static void tfa98xx_container_loaded(const struct firmware *cont, void *context)
 	tfa98xx->dsp_fw_state = TFA98XX_DSP_FW_FAIL;
 
 	if (!cont) {
-		pr_err("Failed to read %s\n", fw_name);
+		pr_err("Failed to read %s\n", tfa98xx->fw_name);
 		return;
 	}
 
-	pr_debug("loaded %s - size: %zu\n", fw_name, cont->size);
+	pr_debug("loaded %s - size: %zu\n", tfa98xx->fw_name, cont->size);
 
 	mutex_lock(&tfa98xx_mutex);
 	if (tfa98xx_container == NULL) {
@@ -2194,7 +2195,7 @@ static int tfa98xx_load_container(struct tfa98xx *tfa98xx)
 	tfa98xx->dsp_fw_state = TFA98XX_DSP_FW_PENDING;
 
 	return request_firmware_nowait(THIS_MODULE, FW_ACTION_UEVENT,
-		fw_name, tfa98xx->dev, GFP_KERNEL,
+		tfa98xx->fw_name, tfa98xx->dev, GFP_KERNEL,
 		tfa98xx, tfa98xx_container_loaded);
 }
 
@@ -2830,6 +2831,9 @@ static int tfa98xx_ext_reset(struct tfa98xx *tfa98xx)
 
 static int tfa98xx_parse_dt(struct device *dev, struct tfa98xx *tfa98xx,
 	struct device_node *np) {
+	struct gpio_desc *spk_id_gpiod;
+	const char *dt_fw_name;
+	int spk_id = -1;
 	u32 value;
 	int ret;
 	tfa98xx->reset_gpio = of_get_named_gpio(np, "reset-gpio", 0);
@@ -2849,6 +2853,28 @@ static int tfa98xx_parse_dt(struct device *dev, struct tfa98xx *tfa98xx,
 	 tfa98xx->reset_polarity = (value == 0) ? LOW : HIGH;
         } 
 	dev_dbg(dev, "reset-polarity:%d\n",tfa98xx->reset_polarity);
+
+	spk_id_gpiod = gpiod_get_optional(dev, "spk-id", GPIOD_IN);
+	if (IS_ERR(spk_id_gpiod))
+		return PTR_ERR(spk_id_gpiod);
+	if (spk_id_gpiod) {
+		spk_id = gpiod_get_value_cansleep(spk_id_gpiod);
+		gpiod_put(spk_id_gpiod);
+		if (spk_id < 0)
+			return spk_id;
+	}
+
+	ret = of_property_read_string_index(np, "firmware-name",
+					    spk_id > 0 ? 1 : 0, &dt_fw_name);
+	if (!ret) {
+		tfa98xx->fw_name = dt_fw_name;
+		if (spk_id >= 0)
+			dev_info(dev, "spk-id gpio level=%d, firmware=%s\n",
+				 spk_id, tfa98xx->fw_name);
+		else
+			dev_info(dev, "firmware=%s\n", tfa98xx->fw_name);
+	}
+
 	return 0;
 }
 
@@ -2988,6 +3014,7 @@ static int tfa98xx_i2c_probe(struct i2c_client *i2c)
 	tfa98xx->dsp_init = TFA98XX_DSP_INIT_STOPPED;
 	tfa98xx->rate = 48000; /* init to the default sample rate (48kHz) */
 	tfa98xx->tfa = NULL;
+	tfa98xx->fw_name = fw_name;
 
 	tfa98xx->regmap = devm_regmap_init_i2c(i2c, &tfa98xx_regmap);
 	if (IS_ERR(tfa98xx->regmap)) {

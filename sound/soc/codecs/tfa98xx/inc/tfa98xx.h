@@ -94,7 +94,7 @@ struct tfa98xx {
 	u16 rev;
 	int audio_mode;
 	struct tfa98xx_firmware fw;
-	char *fw_name;
+	const char *fw_name;
 	int rate;
 	wait_queue_head_t wq;
 	struct device *dev;
