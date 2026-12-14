@@ -1271,56 +1271,88 @@
  * END: ------------------- CCI (Camera Control Interface) ---------------------
  */
 
+&gpi_dma2 {
+	status = "okay";
+};
+
+&qupv3_id_2 {
+	status = "okay";
+};
+
 &i2c15 {
-	status = "ok";
+	status = "okay";
 
 	/*
-	 * This node was deleted in vendor DTS,
-	 * but since it also does not exist in the base `sm8250.dtsi`,
-	 * it will have no effect.
+	 * This node was deleted in the vendor DTS,
+	 * but since it does not exist in the base `sm8250.dtsi` either,
+	 * the deletion has no effect.
 	 */
 	// /delete-node/ fsa4480@43;
 
 	/*
 	 * START: ------------- NXP TFA98xx Smart Amp --------------------------
-	 * 
-	 * Originally in 4.19 kernel the `compatible`
-	 * was `tfa,tfa98xx`, but in newer kernels it's changed
-	 * to be more specific.
 	 *
-	 * TODO:
-	 *     One of these must be chosen:
-	 *       - nxp,tfa9890
-	 *       - nxp,tfa9895
-	 *       - nxp,tfa9897
+	 * Originally in the 4.19 kernel, `compatible` was `tfa,tfa98xx`;
+	 * updated here to the chip-specific `tfa,tfa9894`.
+	 *
+	 * ```
+	 * # i2cget -f -y 15 0x34 0x03 w
+	 * 0x941a
+	 * # i2cget -f -y 15 0x35 0x03 w
+	 * 0x941a
+	 * # i2cget -f -y 15 0x36 0x03 w
+	 * 0x941a
+	 * # i2cget -f -y 15 0x37 0x03 w
+	 * 0x941a
+	 * ```
+	 *
+	 * Driver code (`sound/soc/codecs/tfa98xx/src/tfa98xx.c`):
+	 *
+	 * ```
+	 * switch (reg & 0xff) {
+	 * ...
+	 * case 0x94: // tfa9894
+	 *	pr_info("TFA9894 detected\n");
+	 * ```
+	 *
+	 * Summary:
+	 * I2C Address	Reset GPIO (f100000.pinctrl)	Raw SMBus Word	Big-Endian Register 0x03	Device ID (reg & 0xff)	Identified Chip
+	 * 0x34		Line 115 (0x73)			0x941a		0x1a94				0x94			NXP TFA9894
+	 * 0x35		Line 117 (0x75)			0x941a		0x1a94				0x94			NXP TFA9894
+	 * 0x36		Line 118 (0x76)			0x941a		0x1a94				0x94			NXP TFA9894
+	 * 0x37		Line 116 (0x74)			0x941a		0x1a94				0x94			NXP TFA9894
 	 */
 
-	// tfa98xx@34 {
-	// 	compatible = "tfa,tfa98xx";
-	// 	reg = <0x34>;
-	// 	reset-gpio = <&tlmm 0x73 GPIO_ACTIVE_HIGH>;
-	// };
+	tfa98xx_0: tfa98xx@34 {
+		compatible = "tfa,tfa9894";
+		reg = <0x34>;
+		reset-gpio = <&tlmm 0x73 GPIO_ACTIVE_HIGH>;
+		#sound-dai-cells = <0>;
+	};
 
-	// tfa98xx@35 {
-	// 	compatible = "tfa,tfa98xx";
-	// 	reg = <0x35>;
-	// 	reset-gpio = <&tlmm 0x75 GPIO_ACTIVE_HIGH>;
-	// };
+	tfa98xx_1: tfa98xx@35 {
+		compatible = "tfa,tfa9894";
+		reg = <0x35>;
+		reset-gpio = <&tlmm 0x75 GPIO_ACTIVE_HIGH>;
+		#sound-dai-cells = <0>;
+	};
 
-	// tfa98xx@36 {
-	// 	compatible = "tfa,tfa98xx";
-	// 	reg = <0x36>;
-	// 	reset-gpio = <&tlmm 0x76 GPIO_ACTIVE_HIGH>;
-	// };
+	tfa98xx_2: tfa98xx@36 {
+		compatible = "tfa,tfa9894";
+		reg = <0x36>;
+		reset-gpio = <&tlmm 0x76 GPIO_ACTIVE_HIGH>;
+		#sound-dai-cells = <0>;
+	};
 
-	// tfa98xx@37 {
-	// 	compatible = "tfa,tfa98xx";
-	// 	reg = <0x37>;
-	// 	reset-gpio = <&tlmm 0x74 GPIO_ACTIVE_HIGH>;
-	// };
+	tfa98xx_3: tfa98xx@37 {
+		compatible = "tfa,tfa9894";
+		reg = <0x37>;
+		reset-gpio = <&tlmm 0x74 GPIO_ACTIVE_HIGH>;
+		#sound-dai-cells = <0>;
+	};
 
 	/*
-	 * END: --------------- NXP TFA98xx Smart Amp -------------------------- 
+	 * END: --------------- NXP TFA98xx Smart Amp --------------------------
 	 */
 };
 
