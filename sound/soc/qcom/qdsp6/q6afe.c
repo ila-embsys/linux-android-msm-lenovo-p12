@@ -900,6 +900,11 @@ static int q6afe_callback(struct apr_device *adev, struct apr_resp_pkt *data)
 				wake_up(&afe->wait);
 			}
 			break;
+		case AFE_CMD_REMOTE_LPASS_CORE_HW_VOTE_REQUEST:
+			afe->result.opcode = AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST;
+			afe->result.status = res->status;
+			wake_up(&afe->wait);
+			break;
 		default:
 			dev_err(afe->dev, "Unknown cmd 0x%x\n",	res->opcode);
 			break;
@@ -1737,6 +1742,11 @@ static int q6afe_probe(struct apr_device *adev)
 	afe = devm_kzalloc(dev, sizeof(*afe), GFP_KERNEL);
 	if (!afe)
 		return -ENOMEM;
+
+	if (!q6core_is_adsp_ready()) {
+		dev_err(dev, "ADSP is not ready\n");
+		return -EPROBE_DEFER;
+	}
 
 	q6core_get_svc_api_info(adev->svc_id, &afe->ainfo);
 	afe->apr = adev;
