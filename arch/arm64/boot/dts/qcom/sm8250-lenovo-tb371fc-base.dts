@@ -1327,6 +1327,9 @@
 		compatible = "tfa,tfa9894";
 		reg = <0x34>;
 		reset-gpio = <&tlmm 0x73 GPIO_ACTIVE_HIGH>;
+		spk-id-gpios = <&tlmm 71 GPIO_ACTIVE_HIGH>;
+		firmware-name = "qcom/sm8250/lenovo/tb371fc/tfa98xx_YC.cnt",
+				"qcom/sm8250/lenovo/tb371fc/tfa98xx_QS.cnt";
 		sound-name-prefix = "TFA0";
 		#sound-dai-cells = <0>;
 	};
@@ -1335,6 +1338,9 @@
 		compatible = "tfa,tfa9894";
 		reg = <0x35>;
 		reset-gpio = <&tlmm 0x75 GPIO_ACTIVE_HIGH>;
+		spk-id-gpios = <&tlmm 71 GPIO_ACTIVE_HIGH>;
+		firmware-name = "qcom/sm8250/lenovo/tb371fc/tfa98xx_YC.cnt",
+				"qcom/sm8250/lenovo/tb371fc/tfa98xx_QS.cnt";
 		sound-name-prefix = "TFA1";
 		#sound-dai-cells = <0>;
 	};
@@ -1343,6 +1349,9 @@
 		compatible = "tfa,tfa9894";
 		reg = <0x36>;
 		reset-gpio = <&tlmm 0x76 GPIO_ACTIVE_HIGH>;
+		spk-id-gpios = <&tlmm 71 GPIO_ACTIVE_HIGH>;
+		firmware-name = "qcom/sm8250/lenovo/tb371fc/tfa98xx_YC.cnt",
+				"qcom/sm8250/lenovo/tb371fc/tfa98xx_QS.cnt";
 		sound-name-prefix = "TFA2";
 		#sound-dai-cells = <0>;
 	};
@@ -1351,6 +1360,9 @@
 		compatible = "tfa,tfa9894";
 		reg = <0x37>;
 		reset-gpio = <&tlmm 0x74 GPIO_ACTIVE_HIGH>;
+		spk-id-gpios = <&tlmm 71 GPIO_ACTIVE_HIGH>;
+		firmware-name = "qcom/sm8250/lenovo/tb371fc/tfa98xx_YC.cnt",
+				"qcom/sm8250/lenovo/tb371fc/tfa98xx_QS.cnt";
 		sound-name-prefix = "TFA3";
 		#sound-dai-cells = <0>;
 	};
