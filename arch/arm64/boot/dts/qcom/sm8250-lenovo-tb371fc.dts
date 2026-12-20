@@ -2495,6 +2495,555 @@
  * END: -------------------------- Buttons ----------------------------------
  */
 
+/*
+ * START: --------------------------- Audio -----------------------------------
+ *
+ * Involved ICs & Subsystems:
+ * - Qualcomm ADSP / Q6DSP (APR: q6afe, q6asm, q6adm/q6routing)
+ * - Qualcomm LPASS Bolero Macros (rxmacro, txmacro, vamacro) & SoundWire (swr1, swr2)
+ * - Qualcomm WCD9380 Hi-Fi Audio Codec (headset/analog mics over SoundWire)
+ * - 4x NXP TFA9894 Smart Speaker Amplifiers on &i2c15 (0x34..0x37) over Primary TDM
+ *   (Note: qcom,wsa-max-devs = <0> in 4.19 — no WSA881x SoundWire speakers)
+ */
+
+&adsp {
+	status = "okay";
+	firmware-name = "qcom/sm8250/lenovo/tb371fc/adsp.mbn";
+};
+
+/*
+ * Sound Card, Links, and Routing
+ */
+
+&sound {
+	compatible = "qcom,sm8250-sndcard";
+	model = "Lenovo-TB371FC";
+
+	/*
+	 * The amplifiers use TDM, which shares the same physical pins as Primary MI2S
+	 * (gpio138..141: mi2s0_sck/ws/data0/data1), so reuse the MI2S pinctrl state.
+	 */
+	pinctrl-names = "default";
+	pinctrl-0 = <&pri_mi2s_active>;
+
+	/*
+	 * Frontend DAI Links: Software & DSP Side
+	 *
+	 * Represent virtual audio streams exposed to userspace (e.g., PipeWire, PulseAudio).
+	 */
+
+	mm1-dai-link {
+		link-name = "MultiMedia1";
+
+		cpu {
+			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA1>;
+		};
+	};
+
+	mm2-dai-link {
+		link-name = "MultiMedia2";
+
+		cpu {
+			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA2>;
+		};
+	};
+
+	mm3-dai-link {
+		link-name = "MultiMedia3";
+
+		cpu {
+			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA3>;
+		};
+	};
+
+	/*
+	 * Backend DAI Links: Physical Hardware Side
+	 *
+	 * Represent the physical digital audio buses and hardware codecs on the board.
+	 */
+
+	/* Backend link to 4x TFA9894 amplifiers */
+	pri-tdm-rx-dai-link {
+		/* Mention the 4x TFA9894 amplifiers explicitly rather than a generic "TDM Playback" name. */
+		link-name = "Primary TDM Playback (4xTFA9894 amplifiers)";
+
+		cpu {
+			sound-dai = <&q6afedai PRIMARY_TDM_RX_0>;
+			dai-tdm-slot-num = <4>;
+			dai-tdm-slot-width = <32>;
+		};
+
+		codec {
+			sound-dai = <&tfa98xx_0>, <&tfa98xx_1>, <&tfa98xx_2>, <&tfa98xx_3>;
+		};
+
+		platform {
+			sound-dai = <&q6routing>;
+		};
+	};
+
+	/* Backend link to SoundWire bus 1 (WCD9380 RX: Headphone, Earpiece Receiver, AUX) */
+	wcd-playback-dai-link {
+		link-name = "WCD9380 Playback (Headphone, Earpiece Receiver, AUX)";
+
+		cpu {
+			sound-dai = <&q6afedai RX_CODEC_DMA_RX_0>;
+		};
+
+		codec {
+			sound-dai = <&wcd938x 0>, <&swr1 0>, <&rxmacro 0>;
+		};
+
+		platform {
+			sound-dai = <&q6routing>;
+		};
+	};
+
+	/* Backend link to SoundWire bus 2 (WCD9380 TX: Microphones) */
+	wcd-capture-dai-link {
+		link-name = "WCD9380 Capture (Microphones)";
+
+		cpu {
+			sound-dai = <&q6afedai TX_CODEC_DMA_TX_3>;
+		};
+
+		codec {
+			sound-dai = <&wcd938x 1>, <&swr2 0>, <&txmacro 0>;
+		};
+
+		platform {
+			sound-dai = <&q6routing>;
+		};
+	};
+
+	/* Backend link to Voice Activation */
+	va-dai-link {
+		link-name = "LPASS VA Capture (Low Power Audio Subsystem Voice Activation)";
+
+		cpu {
+			sound-dai = <&q6afedai VA_CODEC_DMA_TX_0>;
+		};
+
+		codec {
+			sound-dai = <&vamacro 0>;
+		};
+
+		platform {
+			sound-dai = <&q6routing>;
+		};
+	};
+};
+
+&sound {
+	/*
+	 * Three-Layer Routing Path
+	 *
+	 * Audio data flows across three distinct stages:
+	 * • Backend DAI Links (q6afe): Physical hardware interfaces handled by Q6AFE (Audio Front End).
+	 *   These link the DSP to external hardware over TDM, MI2S, SLIMbus, or SoundWire.
+	 * • Frontend DAI Links (q6asm): Virtual PCM streams exposed to userspace.
+	 *   These represent software audio pipes handled by Q6ASM (Audio Stream Manager) on the ADSP.
+	 * • DSP Matrix (q6routing): Dynamic router inside Q6ADM (Audio Device Manager).
+	 *   ALSA mixer switches (kcontrols) let userspace (or ALSA UCM2 profiles) dynamically connect
+	 *   any frontend MultiMedia stream to any backend hardware port at runtime.
+	 */
+
+	/* Sink - Source */
+	audio-routing =
+			/* Headphone / USB-C analog audio (rxmacro -> wcd938x) */
+			/* IN3_AUX/AUX_OUT omitted: no 3.5mm jack or earpiece receiver */
+			"IN1_HPHL", "HPHL_OUT",
+			"IN2_HPHR", "HPHR_OUT",
+
+			/* WCD9380 analog mic biases */
+			"AMIC1", "MIC BIAS1",
+			"AMIC2", "MIC BIAS2",
+			"AMIC5", "MIC BIAS3",
+
+			/*
+			 * LPASS PDM DMIC0..5 routes ("TX DMIC0..5", "MIC BIAS*") are omitted:
+			 * hardware testing showed floating/constant PDM inputs (not wired on
+			 * this board; internal mics use WCD9380 analog AMIC1/AMIC5 over SWR).
+			 */
+
+			/* WCD9380 -> TX Macro SoundWire */
+			"TX SWR_ADC0", "ADC1_OUTPUT",
+			"TX SWR_ADC1", "ADC2_OUTPUT",
+			"TX SWR_ADC2", "ADC3_OUTPUT",
+			"TX SWR_ADC3", "ADC4_OUTPUT",
+			"TX SWR_DMIC0", "DMIC1_OUTPUT",
+			"TX SWR_DMIC1", "DMIC2_OUTPUT",
+			"TX SWR_DMIC2", "DMIC3_OUTPUT",
+			"TX SWR_DMIC3", "DMIC4_OUTPUT",
+			"TX SWR_DMIC4", "DMIC5_OUTPUT",
+			"TX SWR_DMIC5", "DMIC6_OUTPUT",
+			"TX SWR_DMIC6", "DMIC7_OUTPUT",
+			"TX SWR_DMIC7", "DMIC8_OUTPUT",
+
+			/* TX Macro -> RX Macro hardware sidetone */
+			"RX_TX DEC0_INP", "TX DEC0 MUX",
+			"RX_TX DEC1_INP", "TX DEC1 MUX",
+			"RX_TX DEC2_INP", "TX DEC2 MUX",
+			"RX_TX DEC3_INP", "TX DEC3 MUX",
+
+			/* WCD9380 -> VA Macro SoundWire */
+			"VA SWR_ADC0", "ADC1_OUTPUT",
+			"VA SWR_ADC1", "ADC2_OUTPUT",
+			"VA SWR_ADC2", "ADC3_OUTPUT",
+			"VA SWR_ADC3", "ADC4_OUTPUT",
+			"VA SWR_MIC0", "DMIC1_OUTPUT",
+			"VA SWR_MIC1", "DMIC2_OUTPUT",
+			"VA SWR_MIC2", "DMIC3_OUTPUT",
+			"VA SWR_MIC3", "DMIC4_OUTPUT",
+			"VA SWR_MIC4", "DMIC5_OUTPUT",
+			"VA SWR_MIC5", "DMIC6_OUTPUT",
+			"VA SWR_MIC6", "DMIC7_OUTPUT",
+			"VA SWR_MIC7", "DMIC8_OUTPUT";
+};
+
+/* Audio Front End */
+&q6afedai {
+	/*
+	 * Remove top-level `qcom,tdm-sync-mode` from `sm8250-lenovo-tb371fc-base.dts`;
+	 * in 6.12 `q6afe-dai.c` reads TDM properties from child `dai@<id>` nodes.
+	 */
+	/delete-property/ qcom,tdm-sync-mode;
+
+	/* Digital Audio Interfaces */
+
+	dai@24 {
+		reg = <PRIMARY_TDM_RX_0>;
+		qcom,tdm-sync-mode = <0>;
+		qcom,tdm-sync-src = <1>;
+		qcom,tdm-data-out = <0>;
+		qcom,tdm-invert-sync = <0>;
+		qcom,tdm-data-delay = <1>;
+		qcom,tdm-data-align = <0>;
+	};
+
+	dai@25 {
+		reg = <PRIMARY_TDM_TX_0>;
+		qcom,tdm-sync-mode = <0>;
+		qcom,tdm-sync-src = <1>;
+		qcom,tdm-data-out = <0>;
+		qcom,tdm-invert-sync = <0>;
+		qcom,tdm-data-delay = <1>;
+		qcom,tdm-data-align = <0>;
+	};
+};
+
+/* Audio Stream Manager */
+&q6asmdai {
+	dai@0 {
+		reg = <MSM_FRONTEND_DAI_MULTIMEDIA1>;
+	};
+
+	dai@1 {
+		reg = <MSM_FRONTEND_DAI_MULTIMEDIA2>;
+	};
+
+	dai@2 {
+		reg = <MSM_FRONTEND_DAI_MULTIMEDIA3>;
+	};
+};
+
+/* ------------------------------------------------------------------------- */
+
+/*
+ * Microphones and Headphones
+ */
+
+/ {
+
+	/*
+	 *		Qualcomm Aqstic WCD9380 / WCD9385
+	 *            External port map — inputs vs outputs
+	 *
+	 *
+	 *            |'''''| ◀──────── MBHC (Multibutton headset control)
+	 *            |     |
+	 *            |     | ◀──────── TXADC ← MICBIAS ← |'''''| ── AMIC1
+	 *            |     | ◀──────── TXADC ← MICBIAS ← |     | ── AMIC2
+	 *            |     | ◀──────── TXADC ← MICBIAS ← |     | ── AMIC3
+	 * SWR_TX ─── |     | ◀──────── TXADC ← MICBIAS ← |     | ── AMIC4
+	 *            |CODEC|                             | MUX |
+	 * SWR_RX ─── |     | ◀──────── DMIC       ←      |     | ── AMIC5
+	 *            |     | ◀──────── DMIC       ←      |     | ── AMIC6
+	 *            |     | ◀──────── DMIC       ←      |     | ── AMIC7
+	 *            |     | ◀──────── DMIC       ←      |.....|
+	 *            |     |
+	 *            |     | ─────────▶ HPH RDAC ────────── HPH_R (Headphone)
+	 *            |     | ─────────▶ HPH RDAC ────────── HPH_L (Headphone)
+	 *            |     |
+	 *            |     | ─────────▶ EAR RDAC ────────── EAR (Earpiece Receiver)
+	 *            |     |
+	 *            |     | ─────────▶ AUX RDAC ────────── AUX
+	 *            |.....|
+	 */
+
+	wcd938x: audio-codec {
+		compatible = "qcom,wcd9380-codec";
+
+		/*
+		 * 4.19 records
+		 *
+		 * ```
+		 * wcd938x_reset_active: wcd938x_reset_active {
+		 * 	mux {
+		 * 		pins = "gpio32";
+		 * 		function = "func2";
+		 * 	};
+		 * 	<..>
+		 * };
+		 * ```
+		 *
+		 * ```
+		 * wcd938x_rst_gpio: msm_cdc_pinctrl@32 {
+		 *	<...>
+		 * 	pinctrl-0 = <&wcd938x_reset_active>;
+		 *	<...>
+		 * };
+		 * ```
+		 *
+		 * ```
+		 * qcom,wcd-rst-gpio-node = <&wcd938x_rst_gpio>;
+		 * ```
+		 */
+
+		reset-gpios = <&tlmm 32 GPIO_ACTIVE_LOW>;
+
+		/*
+		 * 4.19 records
+		 *
+		 * ```
+		 * cdc-vdd-buck-supply = <&S4A>;
+		 * cdc-vdd-rxtx-supply = <&S4A>;
+		 * cdc-vddio-supply = <&S4A>;
+		 * cdc-vdd-mic-bias-supply = <&BOB>;
+		 * ```
+		 */
+
+		vdd-buck-supply = <&vreg_s4a_1p8>;
+		vdd-rxtx-supply = <&vreg_s4a_1p8>;
+		vdd-io-supply = <&vreg_s4a_1p8>;
+		vdd-mic-bias-supply = <&vreg_bob>;
+
+		/*
+		 * 4.19 records
+		 *
+		 * ```
+		 * qcom,cdc-micbias1-mv = <1800>;
+		 * qcom,cdc-micbias2-mv = <1800>;
+		 * qcom,cdc-micbias3-mv = <1800>;
+		 * qcom,cdc-micbias4-mv = <1800>;
+		 * ```
+		 */
+
+		qcom,micbias1-microvolt = <1800000>;
+		qcom,micbias2-microvolt = <1800000>;
+		qcom,micbias3-microvolt = <1800000>;
+		qcom,micbias4-microvolt = <1800000>;
+
+		/*
+		 * Stock 4.19 sets qcom,msm-mbhc-usbc-audio-supported = <1> with
+		 * hphl-swh = <0> and gnd-swh = <0> (USB-C audio via FSA4480).
+		 * In mainline wcd-mbhc-v2.c, these properties invert the default
+		 * true (1) polarity to false (0), matching stock and avoiding false
+		 * headset detection and impedance-ramp errors at boot.
+		 */
+
+		qcom,hphl-jack-type-normally-closed;
+		qcom,ground-jack-type-normally-closed;
+
+		/* TODO: verify MBHC thresholds against stock */
+		qcom,mbhc-buttons-vthreshold-microvolt = <75000 150000 237000 500000
+							  500000 500000 500000 500000>;
+		qcom,mbhc-headset-vthreshold-microvolt = <1700000>;
+		qcom,mbhc-headphone-vthreshold-microvolt = <50000>;
+
+		/*
+		 * 4.19 records
+		 *
+		 * ```
+		 * qcom,rx-slave = <&wcd938x_rx_slave>;
+		 * qcom,tx-slave = <&wcd938x_tx_slave>;
+		 * ```
+		 */
+
+		qcom,rx-device = <&wcd_rx>;
+		qcom,tx-device = <&wcd_tx>;
+
+		#sound-dai-cells = <1>;
+	};
+};
+
+/*
+ * MIPI SoundWire Master controller nodes
+ */
+
+/*
+ * Dedicated to SoundWire smart speaker amplifiers (e.g., WSA881x/WSA883x),
+ * paired with wsamacro. Unused on this board (speakers are 4x TFA9894 on TDM).
+ */
+
+// &swr0 {
+// 	clocks = <&wsamacro>;
+// 	qcom,din-ports = <2>;
+// 	qcom,dout-ports = <6>;
+// };
+
+/*
+ * 5 output ports linked to WCD9380 as `qcom,rx-device`.
+ * Dedicated to headphone, earpiece, and line-out playback; pairs with rxmacro.
+ */
+
+&swr1 {
+	status = "okay";
+
+	/* Context notes (inherited from sm8250.dtsi):
+	 * clocks = <&rxmacro>;
+	 * label = "RX";
+	 * qcom,din-ports = <0>;
+	 * qcom,dout-ports = <5>;
+	 */
+
+	wcd_rx: codec@0,4 {
+		compatible = "sdw20217010d00";
+		reg = <0 4>;
+		qcom,rx-port-mapping = <1 2 3 4 5>;
+	};
+};
+
+/*
+ * 5 input ports linked to WCD9380 as `qcom,tx-device`.
+ * Dedicated to microphones; pairs with txmacro.
+ */
+
+&swr2 {
+	status = "okay";
+
+	/* Context notes (inherited from sm8250.dtsi):
+	 * clocks = <&txmacro>;
+	 * label = "TX";
+	 * qcom,din-ports = <5>;
+	 * qcom,dout-ports = <0>;
+	 */
+
+	wcd_tx: codec@0,3 {
+		compatible = "sdw20217010d00";
+		reg = <0 3>;
+		qcom,tx-port-mapping = <2 3 4 5>;
+	};
+};
+
+/* ------------------------------------------------------------------------- */
+
+/*
+ * Low Power Audio Subsystem (LPASS) `rx`, `tx`, `va`, and `wsa` macros.
+ *
+ * The macros are hardware digital audio codec blocks
+ * that sit between the Hexagon DSP and the SoundWire bus controllers.
+ *
+ * They handle sample-rate conversion, mixing, and protocol framing
+ * before audio reaches external analog codecs or smart amplifiers over SoundWire.
+ */
+
+/*
+ * RX Macro (rxmacro) — Playback / Receive
+ *
+ * • Direction: SoC → External Codec / Amplifier (Output).
+ * • Function: Handles digital-to-analog audio path processing for
+ *             headphones, earpieces, and line-out.
+ *
+ *             It takes digital PCM streams from the ADSP (q6afe) and runs them
+ *             through digital volume controls, equalizers, interpolators, and side-tone mixers.
+ */
+
+&rxmacro {
+	status = "okay";
+};
+
+/*
+ * TX Macro (txmacro) — Recording / Transmit
+ *
+ * • Direction: External Microphones → SoC (Input).
+ * • Function: Handles analog-to-digital audio capture from headset mics,
+ *             onboard analog mics, or digital PDM mics.
+ *
+ *             It contains digital decimators (to convert high-speed PDM mic signals into standard PCM audio),
+ *             high-pass filters, and gain controls.
+ */
+
+&txmacro {
+	status = "okay";
+
+	pinctrl-names = "default";
+	/*
+	 * dmic01_active/dmic23_active/dmic45_active removed: hardware testing
+	 * confirmed no LPASS PDM DMICs are wired on this board.
+	 */
+	pinctrl-0 = <&tx_swr_active>;
+
+	/*
+	 * 4.19 record:
+	 *
+	 * ```
+	 * qcom,tx-dmic-sample-rate = <2400000>;
+	 * ```
+	 */
+
+	qcom,dmic-sample-rate = <2400000>;
+};
+
+/*
+ * VA Macro (vamacro) — Voice Activation
+ *
+ * • Direction: Microphones → Low-Power Always-On DSP (Input).
+ * • Function: A dedicated, ultra-low-power capture block
+ *             designed for always-on voice wake-up (e.g., "Hey Google" or wake-word detection)
+ *             while the main CPU and main audio subsystems are asleep.
+ */
+
+&vamacro {
+	status = "okay";
+
+	/*
+	 * 4.19 records
+	 *
+	 * ```
+	 * va-vdd-micb-supply = <&S4A>;
+	 * qcom,va-dmic-sample-rate = <600000>;
+	 * ```
+	 */
+
+	vdd-micb-supply = <&vreg_s4a_1p8>;
+	qcom,dmic-sample-rate = <600000>;
+};
+
+/*
+ * WSA Macro (wsamacro) — WSA Speaker Amplifier
+ *
+ * • Direction: SoC → Speakers (Output).
+ * • Function: Dedicated interpolation, speaker protection feedback,
+ *             and routing tailored for SoundWire smart speaker amplifiers.
+ */
+
+/* Unused */
+
+// &wsamacro {
+// }
+
+/*
+ * Note: dmic23_active (gpio8/gpio9: dmic2_clk/data) and dmic45_active
+ * (gpio12/gpio13: dmic3_clk/data) pinctrl states could be added under
+ * &lpass_tlmm if needed, but were removed because hardware testing
+ * confirmed DMIC0..5 are not wired on this board.
+ */
+
+/*
+ * END: ----------------------------- Audio -----------------------------------
+ */
+
 // These pins are likely related to an SPI issue that prevents the device from booting.
 // Used as a workaround.
 &tlmm {
