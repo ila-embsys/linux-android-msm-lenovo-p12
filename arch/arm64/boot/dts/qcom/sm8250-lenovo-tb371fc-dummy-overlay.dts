@@ -10,7 +10,14 @@
 
 / {
 	model = "Lenovo Xiaoxin Pad Pro 12.7 TB371FC";
-	compatible = "qcom,kona-qrd", "qcom,kona", "qcom,qrd";
+	/*
+	 * Must include "qcom,sm8250": the in-kernel Qualcomm Protection Domain
+	 * Mapper (drivers/soc/qcom/qcom_pd_mapper.c, CONFIG_QCOM_PD_MAPPER)
+	 * matches the root compatible against "qcom,sm8250" to select
+	 * sm8250_domains and resolve PDR lookups (e.g. "avs/audio" ->
+	 * "msm/adsp/audio_pd") for ADSP APR services without userspace pd-mapper.
+	 */
+	compatible = "lenovo,tb371fc", "qcom,sm8250";
 	qcom,board-id = <11 0>;
 };
 
